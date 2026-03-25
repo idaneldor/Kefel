@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>לוח הכפל - משחק אמריקאי</title>
+<style>
+  body { 
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+    background-color: #f0f4f8; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center; 
+    height: 100vh; 
+    margin: 0; 
+    color: #334155;
+    overflow: hidden;
+  }
+  .stats { 
+    position: absolute; 
+    top: 20px; 
+    font-size: 1.2rem; 
+    font-weight: bold;
+    color: #64748b; 
+  }
+  .card { 
+    width: 280px; 
+    height: 180px; 
+    background-color: #ffffff; 
+    border: 4px solid #e2e8f0;
+    border-radius: 24px; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    font-size: 4.5rem; 
+    font-weight: bold; 
+    color: #475569;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08); 
+    margin-bottom: 25px;
+  }
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    width: 280px;
+  }
+  .option-btn {
+    background-color: #6366f1;
+    color: white;
+    font-size: 2.2rem;
+    font-weight: bold;
+    padding: 20px 10px;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    transition: all 0.2s;
+    touch-action: manipulation;
+  }
+  .option-btn:active {
+    transform: scale(0.95);
+  }
+  .option-btn:disabled {
+    cursor: default;
+    opacity: 0.9;
+  }
+  .correct {
+    background-color: #10b981 !important;
+    transform: scale(1.05);
+    box-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+  }
+  .wrong {
+    background-color: #f43f5e !important;
+    animation: shake 0.4s;
+  }
+  .celebration { 
+    display: none; 
+    text-align: center; 
+    animation: popIn 0.5s ease-out;
+  }
+  .celebration.visible { display: block; }
+  .celebration h1 { font-size: 3rem; margin-bottom: 10px; color: #f59e0b; }
+  .celebration p { font-size: 1.5rem; margin-bottom: 30px; }
+  .btn-success {
+    background-color: #10b981; color: white;
+    padding: 16px 32px; font-size: 1.2rem; border: none; border-radius: 16px; font-weight: bold; cursor: pointer;
+  }
+  
+  @keyframes popIn {
+    0% { transform: scale(0.8); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-5px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="stats">תרגילים שנשארו: <span id="remaining"></span></div>
+
+<div class="celebration" id="celebration">
+  <h1>אלופה! 🏆</h1>
+  <p>סיימת את כל התרגילים בהצלחה!</p>
+  <button class="btn-success" onclick="initGame()">לשחק שוב</button>
+</div>
+
+<div id="gameContainer">
+  <div class="card" id="questionCard">?</div>
+  <div class="options-grid" id="options">
+    <button class="option-btn" onclick="checkAnswer(0)" id="btn0"></button>
+    <button class="option-btn" onclick="checkAnswer(1)" id="btn1"></button>
+    <button class="option-btn" onclick="checkAnswer(2)" id="btn2"></button>
+    <button class="option-btn" onclick="checkAnswer(3)" id="btn3"></button>
+  </div>
+</div>
+
+<script>
+  let deck = [];
+  let currentCard = null;
+  let currentOptions = [];
+  let allPossibleAnswers = [];
+
+  // אתחול המשחק ויצירת לוח הכפל
+  function initGame() {
+    deck = [];
+    allPossibleAnswers = [];
+    const answerSet = new Set();
+
+    // יצירת תרגילים מ-2 עד 9
+    for(let i = 2; i <= 9; i++) {
+      for(let j = 2; j <= 9; j++) {
+        deck.push({ q: i + " × " + j, a: i * j });
+        answerSet.add(i * j); // שומר את כל התשובות האפשריות למסיחים
+      }
+    }
+    allPossibleAnswers = Array.from(answerSet);
+    shuffle(deck);
+    
+    document.getElementById('celebration').classList.remove('visible');
+    document.getElementById('gameContainer').style.display = 'block';
+    updateStats();
+    nextCard();
+  }
+
+  // פונקציית ערבוב
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+  }
+
+  // מייצר 4 אפשרויות לתשובה
+  function generateOptions(correctAnswer) {
+    let options = [correctAnswer];
+    while(options.length < 4) {
+      let randomAnswer = allPossibleAnswers[Math.floor(Math.random() * allPossibleAnswers.length)];
+      if(!options.includes(randomAnswer)) {
+        options.push(randomAnswer);
+      }
+    }
+    shuffle(options);
+    return options;
+  }
+
+  // שולף את התרגיל הבא
+  function nextCard() {
+    if(deck.length === 0) {
+      document.getElementById('gameContainer').style.display = 'none';
+      document.getElementById('celebration').classList.add('visible');
+      updateStats();
+      return;
+    }
+    
+    currentCard = deck.shift();
+    currentOptions = generateOptions(currentCard.a);
+    
+    document.getElementById('questionCard').innerText = currentCard.q;
+    
+    for(let i = 0; i < 4; i++) {
+      let btn = document.getElementById('btn' + i);
+      btn.innerText = currentOptions[i];
+      btn.className = 'option-btn'; // מאפס צבעים
+      btn.disabled = false;
+    }
+    updateStats();
+  }
+
+  // בדיקת תשובה
+  function checkAnswer(index) {
+    let selectedAnswer = currentOptions[index];
+    let isCorrect = (selectedAnswer === currentCard.a);
+    
+    // נועל את הכפתורים כדי שלא תלחץ פעמיים
+    for(let i = 0; i < 4; i++) {
+      document.getElementById('btn' + i).disabled = true;
+    }
+
+    if(isCorrect) {
+      document.getElementById('btn' + index).classList.add('correct');
+      setTimeout(nextCard, 600); // מעבר מהיר אם צדקה
+    } else {
+      document.getElementById('btn' + index).classList.add('wrong');
+      
+      // מראה לה מה הייתה התשובה הנכונה
+      let correctIndex = currentOptions.indexOf(currentCard.a);
+      document.getElementById('btn' + correctIndex).classList.add('correct');
+      
+      // מחזיר את הכרטיסייה לתור בעוד 3 שאלות
+      const insertIndex = Math.min(deck.length, 3);
+      deck.splice(insertIndex, 0, currentCard);
+      
+      setTimeout(nextCard, 1800); // מעבר איטי יותר כדי שתספיק לראות וללמוד
+    }
+  }
+
+  // עדכון המונה למעלה
+  function updateStats() {
+    const totalRemaining = deck.length + (currentCard && deck.length > 0 ? 1 : 0);
+    document.getElementById('remaining').innerText = totalRemaining;
+    if(totalRemaining === 0) {
+        document.querySelector('.stats').style.display = 'none';
+    } else {
+        document.querySelector('.stats').style.display = 'block';
+    }
+  }
+
+  initGame();
+</script>
+</body>
+</html>
